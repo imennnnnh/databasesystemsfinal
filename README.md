@@ -1,0 +1,85 @@
+# 宿舍包裹櫃台
+
+宿舍／租屋的包裹代收與領取系統。管理員登記包裹 → 系統產生取件碼並通知住戶 → 住戶報取件碼領取，也可以授權室友代領。
+
+**技術**：MySQL 8 + PHP 8（mysqli）+ Apache 2.4。
+
+---
+
+## 怎麼啟動
+
+**需要先裝好**：Apache（`C:\Apache24`）、PHP（`C:\PHP`，並加進 PATH）、MySQL，照課程講義安裝就可以。
+
+**第一次使用（每台電腦只做一次）**
+
+1. 把專案放在 `C:\databasesystemsfinal`：
+
+   ```powershell
+   git clone https://github.com/imennnnnh/databasesystemsfinal.git C:\databasesystemsfinal
+   ```
+
+2. 讓 Apache 找得到專案：用「系統管理員」開 PowerShell，執行
+
+   ```powershell
+   cmd /c mklink /J C:\Apache24\htdocs\databasesystemsfinal C:\databasesystemsfinal
+   ```
+
+3. 點兩下 **`setup_database.bat`**，輸入**你自己的 MySQL root 密碼**，看到 `DONE!` 就好了。
+4. 瀏覽器打開 <http://localhost/databasesystemsfinal/>
+
+想把資料恢復成初始狀態，再點一次 `setup_database.bat` 就好。
+
+**關於密碼**：GitHub 上沒有任何密碼。
+
+- 你在 `setup_database.bat` 打的是自己的 MySQL root 密碼，不會被存起來。
+- 網站連資料庫用的密碼由 `setup_database.bat` 自動產生，存在自己電腦的 `config.local.php`。這個檔案不會上傳，也不用記。
+
+**測試帳號**（密碼都是 `demo1234`，登入頁點帳號就會自動帶入）
+
+| 身分 | 帳號 | 說明 |
+|---|---|---|
+| 管理員 | `admin` | 林怡君 |
+| 住戶 | `B11201001` | 李承恩：有包裹，也被授權幫陳品妤代領 |
+| 住戶 | `B11201002` | 陳品妤 |
+
+---
+
+## Demo 當天
+
+1. 筆電接上學校網路。⚠️ **一定要有網路**，畫面用的元件和字型是從網路載入的。
+2. 筆電開 PowerShell 輸入 `ipconfig`，找 **IPv4 位址**（學校網路通常是 `140.138.` 開頭）。
+3. 學校電腦的瀏覽器輸入 `http://那串IP/databasesystemsfinal/`
+4. Demo 前點一次 `setup_database.bat`，讓資料回到乾淨的狀態。
+
+**連不上？**
+- 自己電腦打 `localhost` 也不行 → 到「服務」把 `Apache2.4`、`MySQL80` 啟動。
+- 自己可以、別台不行 → 學校網路擋住了，改用網路線再試。
+
+一定要在 demo 前一週先去教室試一次。
+
+**15 分鐘 demo 建議流程**
+
+1. 管理員登入 → **總覽**（今日數字、逾期包裹、貨架使用量）
+2. **登記包裹**：打名字找收件人 → 選物流商 → 右邊預覽即時更新 → 送出，產生取件碼
+3. 換住戶登入（`B11201001`）→ 首頁看到剛剛的包裹和取件碼，**通知**有到件通知
+4. 回管理員 → **領取**：輸入 6 碼自動查詢 → 選代領人 → 確認（有完成動畫）
+5. **報表**：每日到件、各物流商、住戶幾點來領
+6. 縮小視窗或用手機打開，展示手機版
+
+---
+
+## 檔案在哪
+
+| 檔案 | 用途 |
+|---|---|
+| `setup_database.bat` | 建立／重設資料庫（點兩下） |
+| `sql/schema.sql` | 建資料表、VIEW、TRIGGER |
+| `sql/app_user.php` | 建立網站用的資料庫帳號、產生 `config.local.php`（setup 時自動執行） |
+| `sql/seed.sql` | 測試資料 |
+| `config.php` | 資料庫連線設定（密碼讀自 `config.local.php`，不上傳） |
+| `index.php`、`register.php`、`logout.php` | 登入、住戶註冊、登出 |
+| `admin/` | 管理員：總覽、登記、領取、包裹清單、住戶、報表 |
+| `resident/` | 住戶：我的包裹、領取紀錄、代領授權、通知 |
+| `includes/` | 共用程式（資料庫連線、登入檢查、頁首頁尾） |
+| `assets/style.css`、`assets/app.js` | 樣式、共用互動 |
+| `DATABASE.md` | 報告用的資料庫重點 |

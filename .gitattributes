@@ -1,0 +1,2 @@
+# 批次檔一定要用 Windows 換行（CRLF），否則 cmd 可能跑錯
+*.bat text eol=crlf

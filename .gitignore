@@ -1,0 +1,10 @@
+# 系統 / 編輯器暫存
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+
+# 本機資料庫密碼（由 setup_database.bat 自動產生）
+config.local.php
