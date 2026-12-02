@@ -46,8 +46,18 @@ export function toast(msg, type = 'ok') {
 window.toast = toast;
 $('#snackbar-close')?.addEventListener('click', () => snack.classList.remove('show'));
 /* 重要動作完成：cookie 形狀彈出打勾（M3 Expressive hero moment） */
-export function celebrate(text) {
+const pageReady = () => new Promise(r => {
+  if (document.readyState === 'complete') r(); else addEventListener('load', r, { once: true });
+});
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+export async function celebrate(text) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // 等頁面、字型、元件都準備好並畫出第一個畫面才開始，不然動畫前半段會在背景跑掉（看起來像卡住）
+  await Promise.race([
+    Promise.all([pageReady(), document.fonts.ready, customElements.whenDefined('md-icon')]),
+    new Promise(r => setTimeout(r, 2000)),
+  ]);
+  await nextPaint();
   const el = document.createElement('div');
   el.className = 'done-burst';
   el.setAttribute('aria-hidden', 'true');
@@ -62,8 +72,8 @@ const flashData = $('#flash-data');
 if (flashData) {
   const list = JSON.parse(flashData.textContent);
   list.forEach((f, i) => {
-    if (f.type === 'done') celebrate(f.msg.split('・')[0]);
-    setTimeout(() => toast(f.msg, f.type), (f.type === 'done' ? 900 : 250) + i * 4200);
+    const show = () => setTimeout(() => toast(f.msg, f.type), (f.type === 'done' ? 900 : 250) + i * 4200);
+    if (f.type === 'done') celebrate(f.msg.split('・')[0]).then(show); else show();
   });
 }
 
