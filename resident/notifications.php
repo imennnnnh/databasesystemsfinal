@@ -20,7 +20,6 @@ const NOTIF_ICON = [
     'arrived' => ['package_2', 'pend'],
     'overdue' => ['schedule', 'err'],
     'picked'  => ['task_alt', 'ok'],
-    'proxy'   => ['handshake', ''],
 ];
 ?>
 <div class="page-intro">
@@ -35,7 +34,7 @@ const NOTIF_ICON = [
   <?php else: ?>
   <div class="list" data-stagger>
     <?php foreach ($rows as $n): [$icon, $tone] = NOTIF_ICON[$n['type']] ?? ['notifications', '']; ?>
-      <?php $href = in_array($n['type'], ['arrived', 'overdue'], true) ? url('resident/index.php') : ($n['type'] === 'proxy' ? url('resident/proxy.php') : url('resident/history.php')); ?>
+      <?php $href = in_array($n['type'], ['arrived', 'overdue'], true) ? url('resident/index.php') : url('resident/history.php'); ?>
       <a class="li rise <?= $n['is_read'] ? '' : 'unread' ?>" href="<?= $href ?>">
         <md-ripple></md-ripple>
         <span class="lead <?= $tone ?>"><md-icon><?= $icon ?></md-icon></span>

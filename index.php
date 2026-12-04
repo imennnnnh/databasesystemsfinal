@@ -49,7 +49,7 @@ require __DIR__ . '/includes/header.php';
     <div class="auth-steps body-l">
       <div><md-icon>notifications_active</md-icon>包裹到件自動通知</div>
       <div><md-icon>pin</md-icon>報 6 碼取件碼就能領</div>
-      <div><md-icon>handshake</md-icon>沒空可以授權室友代領</div>
+      <div><md-icon>inventory</md-icon>好幾件包裹一組碼，一次領走</div>
     </div>
     <?= parcel_card($sample) ?>
   </section>

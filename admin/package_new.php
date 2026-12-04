@@ -39,8 +39,9 @@ if (is_post()) {
             );
             if (!$loc) $errors['location_id'] = SIZE_LABEL[$f['size']] . '件的貨架都滿了，請手動選一格';
         } else {
-            $loc = db_one("SELECT location_id, code, used, capacity FROM v_location_usage WHERE location_id = ?", [(int) $f['location_id']]);
+            $loc = db_one("SELECT location_id, code, size_type, used, capacity FROM v_location_usage WHERE location_id = ?", [(int) $f['location_id']]);
             if (!$loc) $errors['location_id'] = '請選貨架';
+            elseif ($loc['size_type'] !== $f['size']) $errors['location_id'] = $loc['code'] . ' 是放' . SIZE_LABEL[$loc['size_type']] . '件的，' . SIZE_LABEL[$f['size']] . '件請換一格';
             elseif ($loc['used'] >= $loc['capacity']) $errors['location_id'] = $loc['code'] . ' 已經滿了，換一格吧';
         }
     }
@@ -51,7 +52,7 @@ if (is_post()) {
                 "INSERT INTO packages (resident_id, carrier_id, location_id, received_by, tracking_no, size, pickup_code, note)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [$resident['resident_id'], (int) $f['carrier_id'], $loc['location_id'], $me['id'],
-                 $f['tracking_no'], $f['size'], new_pickup_code(), $f['note'] ?: null]
+                 $f['tracking_no'], $f['size'], new_pickup_code((int) $resident['resident_id']), $f['note'] ?: null]
             );
             // 到件通知由 trigger trg_package_arrived 自動產生
             redirect('admin/package_new.php?done=' . db_last_id());
@@ -90,15 +91,14 @@ function today_card(array $today, int $todayCount, ?int $highlight = null): void
     <?php else: ?>
     <div class="list">
       <?php foreach ($today as $t): ?>
-        <a class="li go<?= $highlight === (int) $t['package_id'] ? ' is-new' : '' ?>" href="<?= url('admin/pickup.php?id=' . $t['package_id']) ?>">
-          <md-ripple></md-ripple>
+        <div class="li<?= $highlight === (int) $t['package_id'] ? ' is-new' : '' ?>">
           <span class="lead shelf"><?= e($t['location_code']) ?></span>
           <span class="main-txt">
             <span class="hl" style="display:block"><?= e($t['resident_name']) ?></span>
             <span class="sp body-m"><?= e($t['carrier_name']) ?>・<?= e(date('H:i', strtotime($t['arrived_at']))) ?></span>
           </span>
           <span class="trail"><?= status_badge($t['status']) ?></span>
-        </a>
+        </div>
       <?php endforeach ?>
     </div>
     <?php endif ?>
@@ -120,12 +120,14 @@ require __DIR__ . '/../includes/header.php';
   <div class="page-intro no-print">
     <div>
       <h2 class="headline-m">登記完成</h2>
-      <p class="sub body-l">已經通知 <?= e($done['resident_name']) ?>，請把包裹放到 <b style="color:var(--md-sys-color-on-surface)"><?= e($done['location_code']) ?></b>。</p>
+      <p class="sub body-l">取件碼已經傳給 <?= e($done['resident_name']) ?>，請把包裹放到 <b style="color:var(--md-sys-color-on-surface)"><?= e($done['location_code']) ?></b>。
+        <?php $n = (int) db_value("SELECT COUNT(*) FROM v_shelf_packages WHERE resident_id = ?", [$done['resident_id']]); ?>
+        <?php if ($n > 1): ?><br>他現在有 <?= $n ?> 件在架上，共用同一組取件碼，來的時候可以一次領走。<?php endif ?></p>
     </div>
   </div>
   <div class="grid reg-grid">
     <div>
-      <?= parcel_card($done, 0, true, 'hero') ?>
+      <?= parcel_card($done, 0, true, 'hero', true) ?>
       <div class="f-actions no-print" style="margin-top:20px">
         <md-filled-button href="<?= url('admin/package_new.php') ?>" autofocus><md-icon slot="icon">add</md-icon>再登記一件</md-filled-button>
         <md-outlined-button onclick="window.print()"><md-icon slot="icon">print</md-icon>列印標籤</md-outlined-button>
@@ -138,7 +140,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="page-intro">
     <div>
       <h2 class="headline-m">登記新包裹</h2>
-      <p class="sub body-l">存檔後系統會產生取件碼，並通知住戶。</p>
+      <p class="sub body-l">存檔後系統會隨機產生取件碼，只傳給住戶。</p>
     </div>
   </div>
 
@@ -204,9 +206,11 @@ require __DIR__ . '/../includes/header.php';
             <md-icon slot="leading-icon">shelves</md-icon>
             <md-select-option value="auto" <?= $f['location_id'] === 'auto' ? 'selected' : '' ?>>
               <div slot="headline">自動選最空的一格</div>
+              <div slot="supporting-text" id="auto-hint">只會從<?= SIZE_LABEL[$f['size']] ?>件的貨架挑</div>
             </md-select-option>
-            <?php foreach ($locations as $l): $full = $l['used'] >= $l['capacity']; ?>
-              <md-select-option value="<?= $l['location_id'] ?>" <?= $full ? 'disabled' : '' ?> <?= (string) $l['location_id'] === $f['location_id'] ? 'selected' : '' ?>>
+            <?php // 只列出跟包裹大小一樣的貨架，其他的先藏起來，換大小時再由 JS 切換
+            foreach ($locations as $l): $full = $l['used'] >= $l['capacity']; $other = $l['size_type'] !== $f['size']; ?>
+              <md-select-option value="<?= $l['location_id'] ?>" data-size="<?= $l['size_type'] ?>" data-full="<?= $full ? 1 : 0 ?>"<?= $full || $other ? ' disabled' : '' ?><?= $other ? ' hidden style="display:none"' : '' ?> <?= (string) $l['location_id'] === $f['location_id'] ? 'selected' : '' ?>>
                 <div slot="headline"><?= e($l['code']) ?></div>
                 <div slot="supporting-text"><?= SIZE_LABEL[$l['size_type']] ?>件・<?= $full ? '已滿' : '剩 ' . ($l['capacity'] - $l['used']) . ' 格' ?></div>
               </md-select-option>
@@ -230,7 +234,7 @@ require __DIR__ . '/../includes/header.php';
     <section class="card">
       <div class="card-head">
         <h2>標籤預覽</h2>
-        <span class="body-s variant">取件碼存檔後產生</span>
+        <span class="body-s variant">取件碼只有住戶看得到</span>
       </div>
       <div class="card-body">
         <article class="parcel preview" id="pv">
@@ -347,6 +351,22 @@ require __DIR__ . '/../includes/header.php';
     bump(pv('pv-size'), SIZE[size]);
     bump(pv('pv-track'), track || '追蹤號碼');
   }
+  // ---------- 貨架選單只留跟包裹一樣大小的格子 ----------
+  const locSelect = form.querySelector('[name=location_id]');
+  function filterShelves() {
+    const size = form.querySelector('input[name=size]:checked')?.value || 'M';
+    locSelect.querySelectorAll('md-select-option[data-size]').forEach((o) => {
+      const other = o.dataset.size !== size;
+      o.hidden = other;
+      o.style.display = other ? 'none' : '';
+      o.disabled = other || o.dataset.full === '1';
+    });
+    const cur = locSelect.querySelector(`md-select-option[value="${locSelect.value}"]`);
+    if (cur && cur.dataset.size && cur.dataset.size !== size) locSelect.value = 'auto';   // 原本選的格子尺寸不對 → 改回自動
+    pv('auto-hint').textContent = `只會從${SIZE[size]}的貨架挑`;
+  }
+  form.querySelectorAll('input[name=size]').forEach((r) => r.addEventListener('change', () => { filterShelves(); preview(); }));
+
   form.addEventListener('change', preview);
   form.addEventListener('input', preview);
   document.getElementById('ap-clear').addEventListener('click', preview);

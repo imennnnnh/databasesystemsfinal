@@ -130,8 +130,9 @@ function code_html(string $code): string
  * 包裹卡（取件碼 + 貨架）
  * $p 需要：pickup_code, location_code, carrier_name, tracking_no, arrived_at, size, status
  * 選填：note, resident_name, building_name, room_no
+ * $hideCode = true：管理員畫面用，取件碼只有住戶看得到
  */
-function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls = ''): string
+function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls = '', bool $hideCode = false): string
 {
     $overdue = ($p['status'] ?? '') === 'overdue';
     $sub = $overdue
@@ -141,7 +142,10 @@ function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls 
     $h .= '<div class="parcel-head"><span class="lead"><md-icon>' . ($overdue ? 'schedule' : CARRIER_ICON) . '</md-icon></span>';
     $h .= '<div class="main-txt"><div class="title-m">' . e($p['carrier_name']) . '</div><div class="body-m variant">' . $sub . '</div></div>';
     $h .= status_badge($p['status']) . '</div>';
-    $h .= '<div class="parcel-body"><div class="parcel-code"><span class="label-m variant">取件碼</span><span class="code">' . code_html($p['pickup_code']) . '</span></div>';
+    $code = $hideCode
+        ? '<span class="label-m variant">取件碼（只有住戶看得到）</span><span class="code masked">●●●<span class="g">●●●</span></span>'
+        : '<span class="label-m variant">取件碼</span><span class="code">' . code_html($p['pickup_code']) . '</span>';
+    $h .= '<div class="parcel-body"><div class="parcel-code">' . $code . '</div>';
     $h .= '<div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';
     if (!empty($p['note'])) {
         $h .= '<div class="parcel-note"><md-icon>sticky_note_2</md-icon><span class="body-m">' . e($p['note']) . '</span></div>';
@@ -158,9 +162,16 @@ function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls 
 
 /* ---------- 業務邏輯 ---------- */
 
-/** 產生一組目前沒被使用中的 6 位數取件碼 */
-function new_pickup_code(): string
+/**
+ * 決定新包裹的取件碼：
+ * 這位住戶還有包裹在架上 → 沿用同一組（一次報碼就能全部領走）
+ * 沒有 → 產生一組目前沒人在用的 6 位數取件碼
+ * （資料庫的 trg_package_code 也會再檢查一次）
+ */
+function new_pickup_code(int $residentId): string
 {
+    $same = db_value("SELECT active_code FROM packages WHERE resident_id = ? AND active_code IS NOT NULL LIMIT 1", [$residentId]);
+    if ($same) return $same;
     do {
         $code = sprintf('%06d', random_int(0, 999999));
         $used = db_value("SELECT COUNT(*) FROM packages WHERE active_code = ?", [$code]);
@@ -194,14 +205,4 @@ function refresh_overdue(): void
         $con->rollback();
         throw $e;
     }
-}
-
-/** 某住戶目前可以幫誰代領（回傳 owner_id => package_id|null 的清單） */
-function proxy_owner_ids(int $residentId): array
-{
-    return db_all(
-        "SELECT owner_id, package_id FROM proxy_authorizations
-         WHERE proxy_id = ? AND valid_until >= CURDATE()",
-        [$residentId]
-    );
 }

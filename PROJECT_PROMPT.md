@@ -14,14 +14,14 @@
 宿舍／租屋處每天有大量包裹，管理員用紙本登記容易遺失、住戶不知道包裹到了、被冒領也查不到。
 本系統讓：
 - **管理員（櫃台）**：登記包裹 → 系統自動產生取件碼並通知住戶 → 住戶來領時核對取件碼完成領取
-- **住戶**：登入就能看到自己有哪些包裹、放在哪、取件碼是多少，也可以授權室友代領
+- **住戶**：登入就能看到自己有哪些包裹、放在哪、取件碼是多少；同一個人架上的包裹共用一組取件碼
 
 ## 2. 角色與功能
 ### 管理員 admin
 1. 登入／登出
 2. 登記新包裹：選收件住戶、物流商、追蹤號碼、包裹大小、存放位置（貨架），系統產生 6 碼取件碼
 3. 包裹列表：依狀態（待領／已領／逾期／退回）、住戶、房號、物流商、日期搜尋篩選
-4. 領取作業：輸入取件碼或搜尋住戶 → 確認領取人（本人或授權代領人）→ 記錄領取時間與經手管理員
+4. 領取作業：輸入住戶報的取件碼 → 列出他架上所有包裹，一次領走 → 記錄領取時間與經手管理員
 5. 逾期處理：超過 7 天未領自動標示逾期，可標記「退回物流」
 6. 住戶管理：新增／修改／停用住戶、房間
 7. 統計報表：每日收件量、各物流商件數、平均領取天數、逾期率、目前各貨架佔用量
@@ -29,7 +29,7 @@
 ### 住戶 resident
 1. 註冊（需綁定房號）／登入／登出
 2. 我的包裹：待領清單（含取件碼、存放位置、到件時間）、歷史紀錄
-3. 代領授權：指定某位住戶可以幫我領某一件或全部包裹
+3. 領取紀錄：可以用追蹤號碼搜尋
 4. 站內通知：新包裹到件、快逾期提醒（存在 notifications 表，登入時顯示未讀數）
 
 ## 3. 資料庫設計（概念 → 邏輯）
@@ -40,7 +40,6 @@
 - StorageLocation 1—N Package
 - Admin 1—N Package（登記人）
 - Package 1—0..1 PickupRecord（領取紀錄，含領取人、經手管理員）
-- Resident N—M Resident 透過 ProxyAuthorization（代領授權）
 - Package 1—N Notification
 
 ### 資料表（至少 3NF）
@@ -53,8 +52,7 @@
 | carriers | carrier_id PK, name UNIQUE（黑貓、新竹物流、郵局、蝦皮店到店…） |
 | storage_locations | location_id PK, code UNIQUE（A-01…）, size_type, capacity |
 | packages | package_id PK, resident_id FK, carrier_id FK, location_id FK, received_by FK→admins, tracking_no, size ENUM(S,M,L), pickup_code CHAR(6), status ENUM(待領,已領,逾期,退回), arrived_at, note |
-| pickup_records | pickup_id PK, package_id FK UNIQUE, picked_by FK→residents, handled_by FK→admins, picked_at, is_proxy |
-| proxy_authorizations | auth_id PK, owner_id FK→residents, proxy_id FK→residents, package_id FK NULL(=全部), valid_until, CHECK(owner_id<>proxy_id) |
+| pickup_records | pickup_id PK, package_id FK UNIQUE, handled_by FK→admins, picked_at |
 | notifications | notif_id PK, resident_id FK, package_id FK, type, message, is_read, created_at |
 
 ### 要展示的資料庫技術（報告加分點）
@@ -77,7 +75,7 @@ databasesystemsfinal/
 ├─ index.php            首頁／登入
 ├─ register.php  logout.php
 ├─ admin/               dashboard.php、package_new.php、packages.php、pickup.php、residents.php、reports.php
-├─ resident/            my_packages.php、history.php、proxy.php、notifications.php
+├─ resident/            my_packages.php、history.php、notifications.php
 ├─ assets/              style.css
 └─ README.md            啟動方式（簡短版）
 ```
@@ -87,7 +85,7 @@ databasesystemsfinal/
 2. config.php + 登入／登出 + 權限分流
 3. 管理員：登記包裹、包裹列表
 4. 管理員：領取作業（transaction）
-5. 住戶：我的包裹、通知、代領授權
+5. 住戶：我的包裹、通知、領取紀錄
 6. 統計報表
 7. README（啟動方式 + 用 IP 連線 demo 的步驟）
 

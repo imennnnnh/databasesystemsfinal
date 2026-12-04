@@ -75,10 +75,11 @@ CREATE TABLE packages (
   status        ENUM('pending','picked','overdue','returned') NOT NULL DEFAULT 'pending',
   arrived_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   note          VARCHAR(100) NULL,
-  -- 只有「還在架上」的包裹，取件碼才不能重複（已領走的碼可以重複使用）
+  -- 還在架上的包裹才有 active_code（已領走的是 NULL，號碼可以再給別人用）
+  -- 同一位住戶架上的包裹共用同一組碼，不同住戶不能撞碼（由 trg_package_code 檢查）
   active_code   CHAR(6) GENERATED ALWAYS AS
                 (IF(status IN ('pending','overdue'), pickup_code, NULL)) STORED,
-  UNIQUE KEY uq_active_code (active_code),
+  KEY idx_active_code (active_code),
   UNIQUE KEY uq_tracking (carrier_id, tracking_no),
   KEY idx_status_arrived (status, arrived_at),
   CONSTRAINT ck_pickup_code CHECK (pickup_code REGEXP '^[0-9]{6}$'),
@@ -88,38 +89,21 @@ CREATE TABLE packages (
   CONSTRAINT fk_pkg_admin    FOREIGN KEY (received_by) REFERENCES admins(admin_id)
 ) ENGINE=InnoDB;
 
--- 一件包裹最多一筆領取紀錄（1 對 0..1）
+-- 一件包裹最多一筆領取紀錄（1 對 0..1），只能由住戶本人領取
 CREATE TABLE pickup_records (
   pickup_id   INT AUTO_INCREMENT PRIMARY KEY,
   package_id  INT NOT NULL UNIQUE,
-  picked_by   INT NOT NULL,                          -- 實際來領的住戶
   handled_by  INT NOT NULL,                          -- 經手管理員
   picked_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  is_proxy    TINYINT(1) NOT NULL DEFAULT 0,
   CONSTRAINT fk_pick_package FOREIGN KEY (package_id) REFERENCES packages(package_id) ON DELETE CASCADE,
-  CONSTRAINT fk_pick_by      FOREIGN KEY (picked_by)  REFERENCES residents(resident_id),
   CONSTRAINT fk_pick_admin   FOREIGN KEY (handled_by) REFERENCES admins(admin_id)
-) ENGINE=InnoDB;
-
--- 代領授權：住戶 N—M 住戶
-CREATE TABLE proxy_authorizations (
-  auth_id      INT AUTO_INCREMENT PRIMARY KEY,
-  owner_id     INT NOT NULL,                         -- 包裹主人
-  proxy_id     INT NOT NULL,                         -- 被授權的人
-  package_id   INT NULL,                             -- NULL = 所有包裹
-  valid_until  DATE NOT NULL,
-  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT ck_not_self CHECK (owner_id <> proxy_id),
-  CONSTRAINT fk_auth_owner   FOREIGN KEY (owner_id)   REFERENCES residents(resident_id) ON DELETE CASCADE,
-  CONSTRAINT fk_auth_proxy   FOREIGN KEY (proxy_id)   REFERENCES residents(resident_id) ON DELETE CASCADE,
-  CONSTRAINT fk_auth_package FOREIGN KEY (package_id) REFERENCES packages(package_id)   ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE notifications (
   notif_id     INT AUTO_INCREMENT PRIMARY KEY,
   resident_id  INT NOT NULL,
-  package_id   INT NULL,
-  type         ENUM('arrived','overdue','picked','proxy') NOT NULL,
+  package_id   INT NULL,                             -- 一次領多件時是 NULL
+  type         ENUM('arrived','overdue','picked') NOT NULL,
   message      VARCHAR(200) NOT NULL,
   is_read      TINYINT(1) NOT NULL DEFAULT 0,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -158,9 +142,30 @@ LEFT JOIN packages p
 GROUP BY l.location_id, l.code, l.size_type, l.capacity;
 
 -- =========================================================
--- TRIGGER：新增包裹時，自動寫一筆「到件通知」
+-- TRIGGER：新增包裹前決定取件碼
+--   同一位住戶還有包裹在架上 → 沿用同一組取件碼，報一次碼就能全部領走
+--   沒有的話用程式產生的新碼，但不能跟別人架上的碼重複
 -- =========================================================
 DELIMITER //
+CREATE TRIGGER trg_package_code
+BEFORE INSERT ON packages
+FOR EACH ROW
+BEGIN
+  DECLARE v_code CHAR(6);
+  IF NEW.status IN ('pending','overdue') THEN
+    SET v_code = (SELECT active_code FROM packages
+                  WHERE resident_id = NEW.resident_id AND active_code IS NOT NULL LIMIT 1);
+    IF v_code IS NOT NULL THEN
+      SET NEW.pickup_code = v_code;
+    ELSEIF EXISTS (SELECT 1 FROM packages WHERE active_code = NEW.pickup_code) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pickup code already used by another resident';
+    END IF;
+  END IF;
+END//
+
+-- =========================================================
+-- TRIGGER：新增包裹後，自動寫一筆「到件通知」
+-- =========================================================
 CREATE TRIGGER trg_package_arrived
 AFTER INSERT ON packages
 FOR EACH ROW

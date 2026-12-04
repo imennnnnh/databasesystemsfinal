@@ -20,8 +20,7 @@ $sum = db_one(
             SUM(p.status = 'picked') AS picked,
             AVG(CASE WHEN pr.picked_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, p.arrived_at, pr.picked_at) END) / 60 AS avg_hours,
             SUM(p.status IN ('overdue','returned')
-                OR TIMESTAMPDIFF(DAY, p.arrived_at, pr.picked_at) >= ?) AS late,
-            SUM(pr.is_proxy = 1) AS proxy
+                OR TIMESTAMPDIFF(DAY, p.arrived_at, pr.picked_at) >= ?) AS late
      FROM packages p
      LEFT JOIN pickup_records pr ON pr.package_id = p.package_id
      WHERE p.arrived_at >= ?",
@@ -99,8 +98,8 @@ require __DIR__ . '/../includes/header.php';
     <span><span class="n" style="display:block"><?= $sum['avg_hours'] !== null ? number_format((float) $sum['avg_hours'], 1) : '—' ?></span><span class="t">平均幾小時被領走</span></span></div>
   <div class="stat rise <?= $sum['late'] / $total > .15 ? 'is-alert' : '' ?>"><span class="ico"><md-icon>schedule</md-icon></span>
     <span><span class="n" style="display:block"><?= round($sum['late'] / $total * 100) ?>%</span><span class="t">放超過 <?= OVERDUE_DAYS ?> 天</span></span></div>
-  <div class="stat rise is-ok"><span class="ico"><md-icon>handshake</md-icon></span>
-    <span><span class="n" style="display:block"><?= (int) $sum['proxy'] ?></span><span class="t">件由室友代領</span></span></div>
+  <div class="stat rise is-ok"><span class="ico"><md-icon>task_alt</md-icon></span>
+    <span><span class="n" style="display:block"><?= (int) $sum['picked'] ?></span><span class="t">件已領取</span></span></div>
 </div>
 
 <div class="stack">

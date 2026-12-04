@@ -64,7 +64,7 @@ require __DIR__ . '/../includes/header.php';
       <?php else: ?>
       <div class="list">
         <?php foreach ($recent as $p): ?>
-          <a class="li go" href="<?= url('admin/pickup.php?id=' . $p['package_id']) ?>">
+          <a class="li go" href="<?= url('admin/packages.php?q=' . urlencode($p['student_no'])) ?>">
             <md-ripple></md-ripple>
             <span class="lead shelf"><?= e($p['location_code']) ?></span>
             <span class="main-txt">
@@ -88,7 +88,7 @@ require __DIR__ . '/../includes/header.php';
       <?php else: ?>
       <div class="list">
         <?php foreach ($overdueList as $p): ?>
-          <a class="li go" href="<?= url('admin/pickup.php?id=' . $p['package_id']) ?>">
+          <a class="li go" href="<?= url('admin/packages.php?q=' . urlencode($p['student_no'])) ?>">
             <md-ripple></md-ripple>
             <span class="lead err"><?= initial($p['resident_name']) ?></span>
             <span class="main-txt">

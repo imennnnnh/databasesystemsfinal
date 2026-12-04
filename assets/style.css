@@ -1546,3 +1546,6 @@ a.stat { transition: background-color 200ms var(--spring-default-effects), trans
 .parcel { container-type: inline-size; }
 .parcel:not(.hero) .parcel-code .code { font-size: clamp(28px, 12.5cqi, 46px); line-height: 1.15; letter-spacing: 2px; }
 .parcel:not(.hero) .parcel-code .code .g { margin-left: .2em; }
+
+/* 管理員畫面：取件碼只有住戶看得到，用圓點蓋掉 */
+.parcel .parcel-code .code.masked { opacity: .45; font-size: 34px; line-height: 1.4; letter-spacing: 6px; }

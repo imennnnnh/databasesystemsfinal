@@ -26,7 +26,6 @@ if ($u && $u['role'] === 'admin') {
     $nav = [
         'mine'    => ['resident/index.php', '我的包裹', 'inventory_2'],
         'history' => ['resident/history.php', '紀錄', 'history'],
-        'proxy'   => ['resident/proxy.php', '代領', 'handshake'],
         'notif'   => ['resident/notifications.php', '通知', 'notifications'],
     ];
     $badge['notif'] = (int) db_value("SELECT COUNT(*) FROM notifications WHERE resident_id = ? AND is_read = 0", [$u['id']]);
@@ -56,13 +55,13 @@ $flashes = take_flash();
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&family=Noto+Sans+TC:wght@100..900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
-<link rel="stylesheet" href="<?= url('assets/style.css') ?>?v=14">
+<link rel="stylesheet" href="<?= url('assets/style.css') ?>?v=16">
 <?php if (array_filter($flashes, fn($f) => $f['type'] === 'done')): ?>
 <!-- 有「完成」動畫的頁面不做換頁淡入，不然打勾會被淡入中的內容蓋住 -->
 <style>@view-transition { navigation: none; }</style>
 <?php endif ?>
 <script type="module" blocking="render" src="https://cdn.jsdelivr.net/npm/@material/web@2.3.0/all.js/+esm"></script>
-<script type="module" src="<?= url('assets/app.js') ?>?v=14"></script>
+<script type="module" src="<?= url('assets/app.js') ?>?v=16"></script>
 <?php if ($u): ?>
 <!-- 滑鼠停在連結上時先在背景載入下一頁，點下去幾乎瞬間換頁。
      會改資料的頁面（登出、通知會標成已讀）不預先載入 -->

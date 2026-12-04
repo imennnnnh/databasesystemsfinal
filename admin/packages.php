@@ -29,8 +29,9 @@ if (isset(STATUS_LABEL[$status])) { $where[] = 'p.status = ?'; $params[] = $stat
 if ($carrier)  { $where[] = 'p.carrier_id = ?'; $params[] = $carrier; }
 if ($building) { $where[] = 'rm.building_id = ?'; $params[] = $building; }
 if ($q !== '') {
-    $where[] = '(r.name LIKE ? OR r.student_no LIKE ? OR p.tracking_no LIKE ? OR p.pickup_code = ? OR rm.room_no LIKE ?)';
-    array_push($params, "%$q%", "%$q%", "%$q%", $q, "%$q%");
+    // 取件碼只有住戶看得到，所以這裡不能用取件碼搜尋
+    $where[] = '(r.name LIKE ? OR r.student_no LIKE ? OR p.tracking_no LIKE ? OR rm.room_no LIKE ?)';
+    array_push($params, "%$q%", "%$q%", "%$q%", "%$q%");
 }
 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) { $where[] = 'p.arrived_at >= ?'; $params[] = $from; }
 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to))   { $where[] = 'p.arrived_at < ? + INTERVAL 1 DAY'; $params[] = $to; }
@@ -43,7 +44,6 @@ $base = "FROM packages p
          JOIN carriers c          ON c.carrier_id = p.carrier_id
          JOIN storage_locations l ON l.location_id = p.location_id
          LEFT JOIN pickup_records pr ON pr.package_id = p.package_id
-         LEFT JOIN residents pb   ON pb.resident_id = pr.picked_by
          $whereSql";
 
 $total = (int) db_value("SELECT COUNT(*) $base", $params);
@@ -52,7 +52,7 @@ $page = min($page, $pages);
 $rows = db_all(
     "SELECT p.*, r.name AS resident_name, r.student_no, b.name AS building_name, rm.room_no,
             c.name AS carrier_name, l.code AS location_code,
-            pr.picked_at, pr.is_proxy, pb.name AS picked_by_name
+            pr.picked_at
      $base
      ORDER BY p.arrived_at DESC
      LIMIT $perPage OFFSET " . (($page - 1) * $perPage),
@@ -89,7 +89,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($status): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif ?>
     <label class="search">
       <md-icon>search</md-icon>
-      <input type="search" name="q" value="<?= e($q) ?>" placeholder="搜尋姓名、學號、房號、追蹤號碼或取件碼">
+      <input type="search" name="q" value="<?= e($q) ?>" placeholder="搜尋姓名、學號、房號或追蹤號碼">
       <?php if ($q !== ''): ?><md-icon-button href="<?= $link(['q' => '', 'page' => '']) ?>" aria-label="清除搜尋"><md-icon>close</md-icon></md-icon-button><?php endif ?>
     </label>
     <div class="chips" style="margin-top:16px">
@@ -133,7 +133,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="dt-wrap" style="border-top:1px solid var(--md-sys-color-outline-variant)">
     <table class="dt stackable">
       <thead>
-        <tr><th>貨架</th><th>收件人</th><th>物流</th><th>取件碼</th><th>到件</th><th>狀態</th><th>領取</th><th></th></tr>
+        <tr><th>貨架</th><th>收件人</th><th>物流</th><th>到件</th><th>狀態</th><th>領取</th><th></th></tr>
       </thead>
       <tbody data-stagger>
       <?php foreach ($rows as $p): $onShelf = in_array($p['status'], ['pending', 'overdue'], true); ?>
@@ -141,17 +141,15 @@ require __DIR__ . '/../includes/header.php';
           <td data-l="貨架"><span class="shelf-tag"><?= e($p['location_code']) ?></span></td>
           <td data-l="收件人" class="nowrap"><?= e($p['resident_name']) ?><span class="sub"><?= e($p['building_name'] . ' ' . $p['room_no']) ?></span></td>
           <td data-l="物流"><?= e($p['carrier_name']) ?>・<?= SIZE_LABEL[$p['size']] ?>件<span class="sub"><?= e($p['tracking_no']) ?><?= $p['note'] ? '・' . e($p['note']) : '' ?></span></td>
-          <td data-l="取件碼"><?= $onShelf ? '<span class="code-txt">' . e($p['pickup_code']) . '</span>' : '<span class="variant">—</span>' ?></td>
           <td data-l="到件" class="nowrap"><?= e(fmt_time($p['arrived_at'])) ?></td>
           <td data-l="狀態"><?= status_badge($p['status']) ?></td>
           <td data-l="領取" class="nowrap">
             <?php if ($p['picked_at']): ?>
-              <?= e(fmt_time($p['picked_at'])) ?><span class="sub"><?= e($p['picked_by_name']) ?><?= $p['is_proxy'] ? '（代領）' : '' ?></span>
+              <?= e(fmt_time($p['picked_at'])) ?>
             <?php else: ?><span class="variant">—</span><?php endif ?>
           </td>
           <td class="act">
             <?php if ($onShelf): ?>
-              <md-filled-tonal-button href="<?= url('admin/pickup.php?id=' . $p['package_id']) ?>">領取</md-filled-tonal-button>
               <?php if ($p['status'] === 'overdue'): ?>
               <form method="post" style="display:inline" data-confirm="退回這件包裹？" data-confirm-icon="assignment_return"
                     data-confirm-text="<?= e($p['resident_name']) ?> 的 <?= e($p['carrier_name']) ?> 包裹會標記為「已退回物流」，取件碼會失效。" data-confirm-ok="退回">
