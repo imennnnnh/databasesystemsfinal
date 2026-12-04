@@ -1541,3 +1541,8 @@ a.stat { transition: background-color 200ms var(--spring-default-effects), trans
   .reg-grid { grid-template-columns: 1fr; }
   .reg-side { position: static; }
 }
+
+/* 取件碼依卡片寬度縮放，避免窄卡片時被「貨架」方塊蓋住 */
+.parcel { container-type: inline-size; }
+.parcel:not(.hero) .parcel-code .code { font-size: clamp(28px, 12.5cqi, 46px); line-height: 1.15; letter-spacing: 2px; }
+.parcel:not(.hero) .parcel-code .code .g { margin-left: .2em; }
