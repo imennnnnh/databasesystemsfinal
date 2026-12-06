@@ -960,16 +960,6 @@ details.more[open]::details-content { height: auto; }
   .snackbar { bottom: 96px; }
   .page-intro .headline-m { font-size: 24px; line-height: 32px; }
 
-  /* 表格變成一張張卡片 */
-  .dt.stackable thead { display: none; }
-  .dt.stackable, .dt.stackable tbody, .dt.stackable tr, .dt.stackable td { display: block; }
-  .dt.stackable tr { padding: 12px 16px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
-  .dt.stackable tr:last-child { border-bottom: 0; }
-  .dt.stackable td { padding: 3px 0; border: 0; display: flex; justify-content: space-between; gap: 12px; text-align: right; }
-  .dt.stackable td::before { content: attr(data-l); color: var(--md-sys-color-on-surface-variant); text-align: left; font-size: 12px; }
-  .dt.stackable td.act { justify-content: flex-end; padding-top: 8px; }
-  .dt.stackable td.act::before { content: none; }
-  .dt.stackable .sub { display: inline; margin-left: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
@@ -1549,3 +1539,77 @@ a.stat { transition: background-color 200ms var(--spring-default-effects), trans
 
 /* 管理員畫面：取件碼只有住戶看得到，用圓點蓋掉 */
 .parcel .parcel-code .code.masked { opacity: .45; font-size: 34px; line-height: 1.4; letter-spacing: 6px; }
+
+/* =========================================================
+   住戶首頁：最上面只放取件碼（反色大方框），下面是每件包裹
+   ========================================================= */
+.code-hero {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  margin-bottom: 16px;
+  padding: 28px 32px 32px;
+  border-radius: 32px;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+}
+.code-hero .label-l { color: color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 65%, transparent); }
+.code-hero .code { font-size: clamp(56px, 9vw, 104px); line-height: 1; font-weight: 700; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+.code-hero .code .g { margin-left: .25em; }
+.parcel.no-code .parcel-body { padding: 16px 20px; }
+.parcel-shelf.wide { flex: 1; flex-direction: row; justify-content: space-between; padding: 12px 18px; }
+@media (max-width: 599px) {
+  .code-hero { padding: 20px 20px 24px; border-radius: 24px; }
+  .code-hero .code { font-size: 48px; letter-spacing: 3px; }
+}
+
+/* 提醒（逾期次數、停權） */
+.banner.warn { background: var(--app-pending-container); color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline-variant); }
+.banner.warn md-icon, .banner.err md-icon { flex-shrink: 0; }
+.ac-opt.is-sus { opacity: .55; cursor: not-allowed; }
+
+/* =========================================================
+   排版修正
+   ========================================================= */
+/* 同一排的包裹卡片一樣高，底部資訊列貼齊卡片底部 */
+.parcel-foot { margin-top: auto; }
+
+/* 登記包裹：三種大小的圖示底部對齊，文字排在同一條線上 */
+.size-opts .s md-icon { margin-top: 16px; }
+.size-opts .m md-icon { margin-top: 8px; }
+
+/* 標籤預覽的 ●●● ●●● 不要換行 */
+.parcel .parcel-code .code.masked { white-space: nowrap; }
+
+/* 表格太寬放不下時（手機、平板）變成一張張卡片：
+   左邊欄位名稱，右邊內容靠右，第二行小字放在下面 */
+@media (max-width: 959px) {
+  .dt.stackable thead { display: none; }
+  .dt.stackable, .dt.stackable tbody, .dt.stackable tr { display: block; }
+  .dt.stackable tr { padding: 12px 16px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+  .dt.stackable tr:last-child { border-bottom: 0; }
+  .dt.stackable td {
+    display: block; position: relative;
+    padding: 5px 0 5px 76px; min-height: 26px; border: 0;
+    text-align: right; white-space: normal;
+  }
+  .dt.stackable td::before {
+    content: attr(data-l); position: absolute; left: 0; top: 7px;
+    color: var(--md-sys-color-on-surface-variant); text-align: left; font-size: 12px;
+  }
+  .dt.stackable td.act { display: flex; justify-content: flex-end; gap: 4px; padding: 8px 0 0; }
+  .dt.stackable td.act::before { content: none; }
+  .dt.stackable .sub { display: block; margin-left: 0; }
+}
+/* 平板：卡片排兩欄，比較不會空蕩蕩 */
+@media (min-width: 600px) and (max-width: 959px) {
+  .dt.stackable tbody { display: grid; grid-template-columns: 1fr 1fr; }
+  .dt.stackable tr:nth-child(odd) { border-right: 1px solid var(--md-sys-color-outline-variant); }
+  .dt.stackable tr:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}
+@media (max-width: 599px) {
+
+  /* 每天到件數：手機太窄，日期隔一天顯示一次（今天一定顯示） */
+  .cols.daily.thin-mobile .col:nth-last-child(even) .d { visibility: hidden; }
+  .cols.daily .v, .cols.daily .d { font-size: 10px; }
+
+  .parcel .parcel-code .code.masked { font-size: 26px; letter-spacing: 4px; }
+}

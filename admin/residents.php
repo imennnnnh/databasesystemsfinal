@@ -29,6 +29,12 @@ if (is_post()) {
         redirect('admin/residents.php?' . ($_POST['back'] ?? ''));
     }
 
+    if ($action === 'unsuspend') {
+        db_exec("UPDATE residents SET suspended_until = NULL WHERE resident_id = ?", [(int) $_POST['resident_id']]);
+        flash('已解除停權');
+        redirect('admin/residents.php?' . ($_POST['back'] ?? ''));
+    }
+
     if ($action === 'save') {
         foreach ($f as $k => $_) $f[$k] = trim($_POST[$k] ?? '');
         $f['student_no'] = strtoupper($f['student_no']);
@@ -76,7 +82,8 @@ if ($q !== '') {
 $list = db_all(
     "SELECT r.*, b.name AS building_name, rm.room_no,
             (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id AND p.status IN ('pending','overdue')) AS on_shelf,
-            (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id) AS total
+            (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id) AS total,
+            r.suspended_until > NOW() AS is_suspended
      FROM residents r
      JOIN rooms rm ON rm.room_id = r.room_id
      JOIN buildings b ON b.building_id = rm.building_id
@@ -129,8 +136,23 @@ require __DIR__ . '/../includes/header.php';
           <td data-l="手機" class="nowrap"><?= e($r['phone']) ?></td>
           <td data-l="架上" class="num"><?= $r['on_shelf'] ? '<a href="' . url('admin/packages.php?q=' . urlencode($r['student_no'])) . '"><span class="pill pill-pending">' . (int) $r['on_shelf'] . ' 件</span></a>' : '0' ?></td>
           <td data-l="累計" class="num"><?= (int) $r['total'] ?></td>
-          <td data-l="帳號"><?= $r['is_active'] ? '<span class="pill pill-picked">使用中</span>' : '<span class="pill pill-returned">已停用</span>' ?></td>
+          <td data-l="帳號">
+            <?php if (!$r['is_active']): ?><span class="pill pill-returned">已停用</span>
+            <?php elseif ($r['is_suspended']): ?><span class="pill pill-overdue" title="逾期未領滿 <?= SUSPEND_STRIKES ?> 次">停權到 <?= e(date('n/j', strtotime($r['suspended_until']))) ?></span>
+            <?php else: ?><span class="pill pill-picked">使用中</span><?php endif ?>
+            <?php if ($r['overdue_strikes'] > 0): ?><span class="sub">逾期 <?= (int) $r['overdue_strikes'] ?>／<?= SUSPEND_STRIKES ?> 次</span><?php endif ?>
+          </td>
           <td class="act">
+            <?php if ($r['is_suspended']): ?>
+            <form method="post" style="display:inline" data-confirm="解除 <?= e($r['name']) ?> 的停權？" data-confirm-icon="lock_open"
+                  data-confirm-text="解除後櫃台馬上可以幫他登記新包裹。" data-confirm-ok="解除停權">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="unsuspend">
+              <input type="hidden" name="resident_id" value="<?= $r['resident_id'] ?>">
+              <input type="hidden" name="back" value="<?= e($back) ?>">
+              <md-icon-button type="submit" aria-label="解除停權" title="解除停權"><md-icon>lock_open</md-icon></md-icon-button>
+            </form>
+            <?php endif ?>
             <md-icon-button class="btn-edit" data-r="<?= e($json) ?>" aria-label="修改 <?= e($r['name']) ?>" title="修改"><md-icon>edit</md-icon></md-icon-button>
             <form method="post" style="display:inline"
                   <?php if ($r['is_active']): ?>data-confirm="停用 <?= e($r['name']) ?> 的帳號？" data-confirm-icon="person_off"

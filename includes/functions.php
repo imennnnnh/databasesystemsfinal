@@ -131,8 +131,9 @@ function code_html(string $code): string
  * $p 需要：pickup_code, location_code, carrier_name, tracking_no, arrived_at, size, status
  * 選填：note, resident_name, building_name, room_no
  * $hideCode = true：管理員畫面用，取件碼只有住戶看得到
+ * $noCode = true：不顯示取件碼那一格（住戶首頁把取件碼放在最上面）
  */
-function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls = '', bool $hideCode = false): string
+function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls = '', bool $hideCode = false, bool $noCode = false): string
 {
     $overdue = ($p['status'] ?? '') === 'overdue';
     $sub = $overdue
@@ -145,8 +146,13 @@ function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls 
     $code = $hideCode
         ? '<span class="label-m variant">取件碼（只有住戶看得到）</span><span class="code masked">●●●<span class="g">●●●</span></span>'
         : '<span class="label-m variant">取件碼</span><span class="code">' . code_html($p['pickup_code']) . '</span>';
-    $h .= '<div class="parcel-body"><div class="parcel-code">' . $code . '</div>';
-    $h .= '<div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';
+    if ($noCode) {
+        // 住戶首頁：取件碼另外放在最上面，卡片只顯示貨架
+        $h .= '<div class="parcel-body"><div class="parcel-shelf wide"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';
+    } else {
+        $h .= '<div class="parcel-body"><div class="parcel-code">' . $code . '</div>';
+        $h .= '<div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';
+    }
     if (!empty($p['note'])) {
         $h .= '<div class="parcel-note"><md-icon>sticky_note_2</md-icon><span class="body-m">' . e($p['note']) . '</span></div>';
     }
@@ -161,6 +167,15 @@ function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls 
 }
 
 /* ---------- 業務邏輯 ---------- */
+
+/**
+ * 住戶停權狀態：停權中回傳解封時間，沒停權回傳 null
+ * （逾期滿 3 次由 trigger trg_package_overdue 設定 suspended_until，時間過了就自動解封）
+ */
+function suspended_until(int $residentId): ?string
+{
+    return db_value("SELECT suspended_until FROM residents WHERE resident_id = ? AND suspended_until > NOW()", [$residentId]);
+}
 
 /**
  * 決定新包裹的取件碼：

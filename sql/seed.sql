@@ -85,9 +85,9 @@ INSERT INTO storage_locations (location_id, code, size_type, capacity) VALUES
 -- 新增包裹時 trigger 會自動產生到件通知；同一位住戶架上的包裹共用同一組取件碼
 INSERT INTO packages (package_id, resident_id, carrier_id, location_id, received_by, tracking_no, size, pickup_code, status, arrived_at, note) VALUES
 (1,1,7,10,1,'831823611427','M','564067','pending',NOW() - INTERVAL 9 HOUR,NULL),
-(2,1,1,9,1,'0F1350384516','M','564067','pending',NOW() - INTERVAL 23 HOUR,'冷藏，請盡快領取'),
+(2,1,1,9,1,'0F1350384516','M','564067','pending',NOW() - INTERVAL 23 HOUR,'內有藥品，請盡快領取'),
 (3,1,3,6,1,'0B1485089900','S','013412','picked',NOW() - INTERVAL 312 HOUR,NULL),
-(4,28,6,6,1,'100102863409','S','400451','picked',NOW() - INTERVAL 73 HOUR,'冷藏，請盡快領取'),
+(4,28,6,6,1,'100102863409','S','400451','picked',NOW() - INTERVAL 73 HOUR,'限時文件，請盡快領取'),
 (5,4,5,12,1,'DF1672874354','L','228120','picked',NOW() - INTERVAL 219 HOUR,NULL),
 (6,15,3,5,2,'A70011531281','S','211246','picked',NOW() - INTERVAL 116 HOUR,NULL),
 (7,4,6,5,2,'360926473980','S','569194','picked',NOW() - INTERVAL 495 HOUR,NULL),
@@ -103,19 +103,19 @@ INSERT INTO packages (package_id, resident_id, carrier_id, location_id, received
 (17,1,6,2,1,'731287740053','S','147029','picked',NOW() - INTERVAL 22 HOUR,NULL),
 (18,1,6,12,2,'7E1885918735','L','901318','picked',NOW() - INTERVAL 120 HOUR,NULL),
 (19,15,1,12,2,'FC1525457329','L','686077','pending',NOW() - INTERVAL 35 HOUR,NULL),
-(20,29,1,3,1,'5D1020167420','S','670413','pending',NOW() - INTERVAL 6 HOUR,'冷藏，請盡快領取'),
+(20,29,1,3,1,'5D1020167420','S','670413','pending',NOW() - INTERVAL 6 HOUR,'限時文件，請盡快領取'),
 (21,29,4,11,1,'9C0171312275','L','670413','pending',NOW() - INTERVAL 4 HOUR,NULL),
 (22,12,4,12,1,'201918477700','L','641871','pending',NOW() - INTERVAL 41 HOUR,NULL),
 (23,21,6,3,1,'911950017877','S','718182','picked',NOW() - INTERVAL 316 HOUR,NULL),
 (24,18,2,2,2,'810087458582','S','908325','pending',NOW() - INTERVAL 22 HOUR,NULL),
-(25,3,5,5,1,'AF1412581554','S','441456','picked',NOW() - INTERVAL 423 HOUR,'冷藏，請盡快領取'),
+(25,3,5,5,1,'AF1412581554','S','441456','picked',NOW() - INTERVAL 423 HOUR,'內有藥品，請盡快領取'),
 (26,27,4,11,1,'931213448466','L','232993','picked',NOW() - INTERVAL 268 HOUR,NULL),
 (27,25,1,9,1,'2F0662580535','M','415633','pending',NOW() - INTERVAL 23 HOUR,'外箱破損'),
 (28,22,6,5,2,'030536489702','S','134400','overdue',NOW() - INTERVAL 240 HOUR,NULL),
 (29,20,6,6,2,'C12002702915','S','395255','picked',NOW() - INTERVAL 181 HOUR,NULL),
 (30,16,2,7,2,'181867511862','M','735784','overdue',NOW() - INTERVAL 272 HOUR,NULL),
 (31,26,1,6,2,'730425174880','S','528700','picked',NOW() - INTERVAL 460 HOUR,NULL),
-(32,19,5,8,2,'C40418515614','M','993034','picked',NOW() - INTERVAL 172 HOUR,'冷藏，請盡快領取'),
+(32,19,5,8,2,'C40418515614','M','993034','picked',NOW() - INTERVAL 172 HOUR,'活體植物，請盡快領取'),
 (33,7,4,3,2,'BC1261032421','S','531411','picked',NOW() - INTERVAL 235 HOUR,'外箱破損'),
 (34,9,1,9,2,'C11606482904','M','793403','pending',NOW() - INTERVAL 82 HOUR,NULL),
 (35,6,3,6,1,'FC0507735650','S','583711','pending',NOW() - INTERVAL 3 HOUR,NULL),
@@ -197,3 +197,14 @@ FROM packages WHERE status = 'overdue';
 
 INSERT INTO packages (package_id, resident_id, carrier_id, location_id, received_by, tracking_no, size, pickup_code, status, arrived_at, note) VALUES
 (65,2,4,7,1,'SP2026120100871','M','507314','pending',NOW() - INTERVAL 5 HOUR,NULL);
+
+-- 逾期次數：架上已經逾期的包裹每件算 1 次（滿 3 次會停權，這裡最多先算到 2）
+UPDATE residents r
+SET overdue_strikes = LEAST(2, (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id AND p.status = 'overdue'));
+
+-- Demo 用：黃柏翰（B11201003）已經逾期滿 3 次，停權中，還有 10 天解封
+UPDATE residents SET overdue_strikes = 0, suspended_until = NOW() + INTERVAL 10 DAY WHERE resident_id = 3;
+INSERT INTO notifications (resident_id, package_id, type, message, created_at)
+VALUES (3, NULL, 'suspended',
+        CONCAT('包裹逾期未領已滿 3 次，帳號停權到 ', DATE_FORMAT(NOW() + INTERVAL 10 DAY, '%c/%e %H:%i'), '，這段期間櫃台不能幫你登記新包裹'),
+        NOW() - INTERVAL 4 DAY);

@@ -17,5 +17,9 @@ const DB_NAME = 'databasesystemsfinal';
 // 包裹放幾天以上算逾期
 const OVERDUE_DAYS = 7;
 
+// 逾期幾次停權、停權幾天（畫面顯示用；實際規則寫在 schema.sql 的 trg_package_overdue，兩邊要一致）
+const SUSPEND_STRIKES = 3;
+const SUSPEND_DAYS = 14;
+
 // 網站在 Apache 底下的路徑（http://IP/databasesystemsfinal/）
 const BASE_URL = '/databasesystemsfinal';

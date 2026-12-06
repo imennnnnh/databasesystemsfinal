@@ -15,6 +15,11 @@ $room = db_one(
     [$me['id']]
 );
 
+// 架上包裹共用一組取件碼（正常只會有一組）
+$codes = array_values(array_unique(array_column($mine, 'pickup_code')));
+
+$strikes = (int) db_value("SELECT overdue_strikes FROM residents WHERE resident_id = ?", [$me['id']]);
+
 $pageTitle = '我的包裹';
 $active = 'mine';
 require __DIR__ . '/../includes/header.php';
@@ -26,9 +31,22 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
+<?php if ($strikes > 0 && !suspended_until($me['id'])): ?>
+  <div class="banner warn">
+    <md-icon>warning</md-icon>
+    <div class="body-m">你的包裹已經逾期未領 <?= $strikes ?> 次，滿 <?= SUSPEND_STRIKES ?> 次會停權 <?= SUSPEND_DAYS ?> 天（停權期間櫃台不能幫你登記新包裹）。</div>
+  </div>
+<?php endif ?>
+
 <?php if ($mine): ?>
+  <?php foreach ($codes as $c): ?>
+    <section class="code-hero rise">
+      <span class="label-l">取件碼</span>
+      <span class="code"><?= code_html($c) ?></span>
+    </section>
+  <?php endforeach ?>
   <div class="parcels">
-    <?php foreach ($mine as $i => $p): ?><?= parcel_card($p, $i, false, $i === 0 ? 'hero' : '') ?><?php endforeach ?>
+    <?php foreach ($mine as $i => $p): ?><?= parcel_card($p, $i + 1, false, 'no-code', false, true) ?><?php endforeach ?>
   </div>
   <p class="body-s variant" style="margin-top:16px;display:flex;gap:6px;align-items:center">
     <md-icon style="--md-icon-size:16px">info</md-icon>包裹放超過 <?= OVERDUE_DAYS ?> 天會標記逾期，太久沒領可能會退回物流。

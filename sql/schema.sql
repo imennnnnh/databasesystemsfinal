@@ -36,7 +36,10 @@ CREATE TABLE residents (
   email          VARCHAR(100) NULL,
   password_hash  VARCHAR(255) NOT NULL,
   is_active      TINYINT(1)   NOT NULL DEFAULT 1,
+  overdue_strikes TINYINT     NOT NULL DEFAULT 0,      -- 包裹逾期次數，滿 3 次停權後歸零
+  suspended_until DATETIME    NULL,                    -- 停權到什麼時候（NULL 或已過期 = 沒停權）
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT ck_strikes CHECK (overdue_strikes BETWEEN 0 AND 2),
   CONSTRAINT fk_resident_room FOREIGN KEY (room_id)
     REFERENCES rooms(room_id) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
@@ -103,7 +106,7 @@ CREATE TABLE notifications (
   notif_id     INT AUTO_INCREMENT PRIMARY KEY,
   resident_id  INT NOT NULL,
   package_id   INT NULL,                             -- 一次領多件時是 NULL
-  type         ENUM('arrived','overdue','picked') NOT NULL,
+  type         ENUM('arrived','overdue','picked','suspended') NOT NULL,
   message      VARCHAR(200) NOT NULL,
   is_read      TINYINT(1) NOT NULL DEFAULT 0,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -178,6 +181,36 @@ BEGIN
   VALUES (NEW.resident_id, NEW.package_id, 'arrived',
           CONCAT('你有一件', v_carrier, '包裹到了，放在 ', v_loc, '，取件碼 ', NEW.pickup_code),
           NEW.arrived_at);
+END//
+
+-- =========================================================
+-- TRIGGER：包裹從「待領」變成「逾期」時，住戶逾期次數 +1
+--   滿 3 次 → 停權 14 天（suspended_until），次數歸零，並通知住戶
+--   停權期間櫃台不能幫他登記新包裹；時間到自動解封（不用另外改資料）
+-- =========================================================
+CREATE TRIGGER trg_package_overdue
+AFTER UPDATE ON packages
+FOR EACH ROW
+BEGIN
+  DECLARE v_strikes TINYINT;
+  IF OLD.status = 'pending' AND NEW.status = 'overdue' THEN
+    SELECT overdue_strikes INTO v_strikes FROM residents
+    WHERE resident_id = NEW.resident_id;
+    IF v_strikes + 1 >= 3 THEN
+      UPDATE residents
+      SET overdue_strikes = 0,
+          suspended_until = NOW() + INTERVAL 14 DAY
+      WHERE resident_id = NEW.resident_id;
+      INSERT INTO notifications (resident_id, package_id, type, message)
+      VALUES (NEW.resident_id, NEW.package_id, 'suspended',
+              CONCAT('包裹逾期未領已滿 3 次，帳號停權到 ',
+                     DATE_FORMAT(NOW() + INTERVAL 14 DAY, '%c/%e %H:%i'),
+                     '，這段期間櫃台不能幫你登記新包裹'));
+    ELSE
+      UPDATE residents SET overdue_strikes = v_strikes + 1
+      WHERE resident_id = NEW.resident_id;
+    END IF;
+  END IF;
 END//
 DELIMITER ;
 

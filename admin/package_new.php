@@ -4,7 +4,8 @@ $me = require_role('admin');
 
 $residents = db_all(
     "SELECT r.resident_id, r.student_no, r.name, b.name AS building, rm.room_no,
-            (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id AND p.status IN ('pending','overdue')) AS on_shelf
+            (SELECT COUNT(*) FROM packages p WHERE p.resident_id = r.resident_id AND p.status IN ('pending','overdue')) AS on_shelf,
+            IF(r.suspended_until > NOW(), r.suspended_until, NULL) AS suspended_until
      FROM residents r
      JOIN rooms rm ON rm.room_id = r.room_id
      JOIN buildings b ON b.building_id = rm.building_id
@@ -22,8 +23,11 @@ if (is_post()) {
     foreach ($f as $k => $_) $f[$k] = trim($_POST[$k] ?? $f[$k]);
     $f['tracking_no'] = strtoupper($f['tracking_no']);
 
-    $resident = db_one("SELECT resident_id FROM residents WHERE student_no = ? AND is_active = 1", [strtoupper($f['who'])]);
+    $resident = db_one("SELECT resident_id, name, suspended_until FROM residents WHERE student_no = ? AND is_active = 1", [strtoupper($f['who'])]);
     if (!$resident) $errors['who'] = '請從清單選一位住戶';
+    elseif ($sus = suspended_until((int) $resident['resident_id'])) {
+        $errors['who'] = $resident['name'] . ' 停權中（到 ' . date('n/j H:i', strtotime($sus)) . '），不能登記新包裹';
+    }
     if (!db_value("SELECT COUNT(*) FROM carriers WHERE carrier_id = ?", [(int) $f['carrier_id']])) $errors['carrier_id'] = '請選物流商';
     if (!preg_match('/^[A-Z0-9\-]{4,40}$/', $f['tracking_no'])) $errors['tracking_no'] = '只能有英文、數字和 -，至少 4 個字';
     if (!isset(SIZE_LABEL[$f['size']])) $errors['size'] = '請選包裹大小';
@@ -108,6 +112,7 @@ function today_card(array $today, int $todayCount, ?int $highlight = null): void
 $acData = array_map(fn($r) => [
     'id' => $r['student_no'], 'name' => $r['name'],
     'room' => $r['building'] . ' ' . $r['room_no'], 'n' => (int) $r['on_shelf'],
+    'sus' => $r['suspended_until'] ? date('n/j', strtotime($r['suspended_until'])) : null,
 ], $residents);
 $picked = null;
 foreach ($acData as $r) if ($r['id'] === strtoupper($f['who'])) $picked = $r;
@@ -130,7 +135,6 @@ require __DIR__ . '/../includes/header.php';
       <?= parcel_card($done, 0, true, 'hero', true) ?>
       <div class="f-actions no-print" style="margin-top:20px">
         <md-filled-button href="<?= url('admin/package_new.php') ?>" autofocus><md-icon slot="icon">add</md-icon>再登記一件</md-filled-button>
-        <md-outlined-button onclick="window.print()"><md-icon slot="icon">print</md-icon>列印標籤</md-outlined-button>
         <md-text-button href="<?= url('admin/dashboard.php') ?>">回總覽</md-text-button>
       </div>
     </div>
@@ -218,7 +222,7 @@ require __DIR__ . '/../includes/header.php';
           </md-outlined-select>
         </div>
         <div class="f-row">
-          <md-outlined-text-field name="note" label="備註（選填）" value="<?= e($f['note']) ?>" maxlength="100" placeholder="易碎、冷藏…">
+          <md-outlined-text-field name="note" label="備註（選填）" value="<?= e($f['note']) ?>" maxlength="100" placeholder="易碎、藥品…">
             <md-icon slot="leading-icon">sticky_note_2</md-icon>
           </md-outlined-text-field>
         </div>
@@ -247,7 +251,7 @@ require __DIR__ . '/../includes/header.php';
             <span class="pill pill-pending">待領</span>
           </div>
           <div class="parcel-body">
-            <div class="parcel-code"><span class="label-m variant">取件碼</span><span class="code variant">●●● ●●●</span></div>
+            <div class="parcel-code"><span class="label-m variant">取件碼</span><span class="code variant masked">●●●<span class="g">●●●</span></span></div>
             <div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code" id="pv-shelf">—</span></div>
           </div>
           <div class="parcel-foot">
@@ -283,11 +287,11 @@ require __DIR__ . '/../includes/header.php';
     items = data.filter((r) => (r.id + r.name + r.room).toLowerCase().includes(ql)).slice(0, 8);
     cur = 0;
     menu.innerHTML = items.length
-      ? items.map((r, i) => `<div class="ac-opt" role="option" data-i="${i}" aria-selected="${i === 0}">
+      ? items.map((r, i) => `<div class="ac-opt${r.sus ? ' is-sus' : ''}" role="option" data-i="${i}" aria-selected="${i === 0}"${r.sus ? ' aria-disabled="true"' : ''}>
            <span class="lead">${esc(r.name[0])}</span>
            <span style="flex:1"><span class="body-l" style="display:block">${hl(r.name, q)}</span>
            <span class="body-m variant">${hl(r.id, q)}・${hl(r.room, q)}</span></span>
-           ${r.n ? `<span class="pill pill-pending">架上 ${r.n}</span>` : ''}</div>`).join('')
+           ${r.sus ? `<span class="pill pill-overdue">停權到 ${esc(r.sus)}</span>` : r.n ? `<span class="pill pill-pending">架上 ${r.n}</span>` : ''}</div>`).join('')
       : '<div class="ac-opt variant">找不到符合的住戶</div>';
     menu.hidden = false;
   }
@@ -298,6 +302,12 @@ require __DIR__ . '/../includes/header.php';
     menu.children[cur].scrollIntoView({ block: 'nearest' });
   }
   function choose(r) {
+    if (r.sus) {   // 停權中的住戶不能登記新包裹
+      input.error = true;
+      input.errorText = `${r.name} 停權中（到 ${r.sus}），不能登記新包裹`;
+      menu.hidden = true;
+      return;
+    }
     who.value = r.id;
     document.getElementById('ap-lead').textContent = r.name[0];
     document.getElementById('ap-name').textContent = r.name;

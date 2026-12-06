@@ -30,11 +30,9 @@ $total = max(1, (int) $sum['total']);
 
 /* 各物流商 */
 $byCarrier = db_all(
-    "SELECT c.name, COUNT(p.package_id) AS n,
-            AVG(TIMESTAMPDIFF(MINUTE, p.arrived_at, pr.picked_at)) / 60 AS avg_hours
+    "SELECT c.name, COUNT(p.package_id) AS n
      FROM carriers c
-     LEFT JOIN packages p        ON p.carrier_id = c.carrier_id AND p.arrived_at >= ?
-     LEFT JOIN pickup_records pr ON pr.package_id = p.package_id
+     LEFT JOIN packages p ON p.carrier_id = c.carrier_id AND p.arrived_at >= ?
      GROUP BY c.carrier_id, c.name
      ORDER BY n DESC",
     [$since]
@@ -106,7 +104,7 @@ require __DIR__ . '/../includes/header.php';
   <section class="card">
     <div class="card-head"><h2>每天到件數</h2><span class="body-s variant">灰色是今天</span></div>
     <div class="card-body">
-      <div class="cols">
+      <div class="cols daily<?= $days === 14 ? ' thin-mobile' : '' ?>">
         <?php $i = 0; foreach ($daily as $d => $n): ?>
           <div class="col <?= $d === date('Y-m-d') ? 'today' : '' ?>" title="<?= e(date('n/j', strtotime($d))) ?>：<?= $n ?> 件">
             <span class="v"><?= $n ?: '' ?></span>
@@ -149,49 +147,37 @@ require __DIR__ . '/../includes/header.php';
     </section>
   </div>
 
-  <div class="grid cols-3 stretch">
+  <div class="grid cols-2 stretch">
     <section class="card">
-      <div class="card-head"><h2>平均多久被領走</h2><span class="body-s variant">依物流商</span></div>
+      <div class="card-head"><h2>各宿舍目前架上</h2></div>
       <div class="list">
-        <?php foreach ($byCarrier as $c): if ($c['avg_hours'] === null) continue; ?>
+        <?php foreach ($byBuilding as $b): ?>
           <div class="li" style="min-height:56px">
-            <span class="main-txt"><span class="hl" style="display:block"><?= e($c['name']) ?></span></span>
-            <span class="title-m"><?= number_format((float) $c['avg_hours'], 1) ?> 小時</span>
+            <span class="lead"><md-icon>apartment</md-icon></span>
+            <span class="main-txt"><span class="hl" style="display:block"><?= e($b['name']) ?></span></span>
+            <span class="trail"><span class="title-m" style="color:var(--md-sys-color-on-surface)"><?= (int) $b['n'] ?> 件</span>
+              <?php if ($b['overdue']): ?><span class="pill pill-overdue">逾期 <?= (int) $b['overdue'] ?></span><?php endif ?></span>
           </div>
         <?php endforeach ?>
       </div>
     </section>
 
-      <section class="card">
-        <div class="card-head"><h2>各宿舍目前架上</h2></div>
-        <div class="list">
-          <?php foreach ($byBuilding as $b): ?>
-            <div class="li" style="min-height:56px">
-              <span class="lead"><md-icon>apartment</md-icon></span>
-              <span class="main-txt"><span class="hl" style="display:block"><?= e($b['name']) ?></span></span>
-              <span class="trail"><span class="title-m" style="color:var(--md-sys-color-on-surface)"><?= (int) $b['n'] ?> 件</span>
-                <?php if ($b['overdue']): ?><span class="pill pill-overdue">逾期 <?= (int) $b['overdue'] ?></span><?php endif ?></span>
-            </div>
-          <?php endforeach ?>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-head"><h2>包裹最多的住戶</h2></div>
-        <?php if (!$top): ?>
-          <div class="empty">這段期間沒有人收超過 1 件</div>
-        <?php else: ?>
-        <div class="list">
-          <?php foreach ($top as $i => $t): ?>
-            <div class="li" style="min-height:56px">
-              <span class="lead"><?= $i + 1 ?></span>
-              <span class="main-txt"><span class="hl" style="display:block"><?= e($t['name']) ?></span><span class="sp body-m"><?= e($t['building_name'] . ' ' . $t['room_no']) ?></span></span>
-              <span class="title-m"><?= (int) $t['n'] ?> 件</span>
-            </div>
-          <?php endforeach ?>
-        </div>
-        <?php endif ?>
-      </section>
+    <section class="card">
+      <div class="card-head"><h2>包裹最多的住戶</h2></div>
+      <?php if (!$top): ?>
+        <div class="empty">這段期間沒有人收超過 1 件</div>
+      <?php else: ?>
+      <div class="list">
+        <?php foreach ($top as $i => $t): ?>
+          <div class="li" style="min-height:56px">
+            <span class="lead"><?= $i + 1 ?></span>
+            <span class="main-txt"><span class="hl" style="display:block"><?= e($t['name']) ?></span><span class="sp body-m"><?= e($t['building_name'] . ' ' . $t['room_no']) ?></span></span>
+            <span class="title-m"><?= (int) $t['n'] ?> 件</span>
+          </div>
+        <?php endforeach ?>
+      </div>
+      <?php endif ?>
+    </section>
   </div>
 </div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
