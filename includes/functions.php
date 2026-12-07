@@ -147,8 +147,15 @@ function parcel_card(array $p, int $i = 0, bool $showOwner = false, string $cls 
         ? '<span class="label-m variant">取件碼（只有住戶看得到）</span><span class="code masked">●●●<span class="g">●●●</span></span>'
         : '<span class="label-m variant">取件碼</span><span class="code">' . code_html($p['pickup_code']) . '</span>';
     if ($noCode) {
-        // 住戶首頁：取件碼另外放在最上面，卡片只顯示貨架
-        $h .= '<div class="parcel-body"><div class="parcel-shelf wide"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';
+        // 住戶首頁：取件碼另外放在最上面，卡片顯示貨架和最後領取期限（到件 + OVERDUE_DAYS 天）
+        $due = strtotime($p['arrived_at']) + OVERDUE_DAYS * 86400;
+        $left = (int) floor(($due - time()) / 86400);
+        $dueTxt = $overdue ? '已過期限，請盡快領取' : ($left < 1 ? '剩不到 1 天' : "還有 {$left} 天");
+        $h .= '<div class="parcel-body">';
+        $h .= '<div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div>';
+        $h .= '<div class="parcel-due' . ($overdue ? ' is-late' : ($left < 2 ? ' is-soon' : '')) . '"><span class="label-m">最後領取期限</span>'
+            . '<span class="due-date">' . date('n/j', $due) . '<small>' . date('H:i', $due) . '</small></span>'
+            . '<span class="body-s">' . $dueTxt . '</span></div></div>';
     } else {
         $h .= '<div class="parcel-body"><div class="parcel-code">' . $code . '</div>';
         $h .= '<div class="parcel-shelf"><span class="label-m">貨架</span><span class="shelf-code">' . e($p['location_code']) . '</span></div></div>';

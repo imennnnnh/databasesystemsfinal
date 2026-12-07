@@ -14,5 +14,5 @@
 - **欄位**：`residents.overdue_strikes`（逾期次數，滿 3 次停權後歸零）、`residents.suspended_until`（停權到什麼時候，NULL 代表沒停權）
 - **規則寫在資料庫**：`trg_package_overdue` 是 `AFTER UPDATE ON packages` 的 trigger，只在 `OLD.status = 'pending' AND NEW.status = 'overdue'` 時動作，不管是哪支程式改的狀態都會被算到
 - **自動解封**：不用排程，查詢時用 `suspended_until > NOW()` 判斷是否還在停權，時間一過就自動恢復
-- **停權的限制**：住戶還是可以登入（每頁顯示停權提示），但 `admin/package_new.php` 登記包裹時會擋下停權中的住戶；`admin/residents.php` 可以手動解除停權（把 `suspended_until` 設成 NULL）
+- **停權的限制**：住戶還是可以登入（每頁顯示停權提示），但 `admin/package_new.php` 登記包裹時會擋下停權中的住戶；`admin/residents.php` 可以手動停權（跟自動停權一樣：停 14 天、逾期次數歸零、寫停權通知，用 TRANSACTION 一起完成）或解除停權（把 `suspended_until` 設成 NULL）
 - **測試資料**：`B11201003` 黃柏翰預設停權中，可以直接展示

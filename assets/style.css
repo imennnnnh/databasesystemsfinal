@@ -1613,3 +1613,53 @@ a.stat { transition: background-color 200ms var(--spring-default-effects), trans
 
   .parcel .parcel-code .code.masked { font-size: 26px; letter-spacing: 4px; }
 }
+
+/* =========================================================
+   住戶：右上角通知鈴鐺、逾期次數、最後領取期限
+   ========================================================= */
+.appbar-bell {
+  position: relative;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.appbar-bell:hover { text-decoration: none; }
+.appbar-bell md-ripple { border-radius: 50%; }
+.appbar-bell.is-active { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.appbar-bell.is-active md-icon { font-variation-settings: 'FILL' 1; }
+.appbar-bell .nav-badge { top: 4px; left: auto; right: 2px; }
+.appbar-bell:focus-visible { outline: 3px solid var(--md-sys-color-secondary); outline-offset: 2px; }
+
+.strike-box {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 18px 10px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+}
+.strike-box > md-icon { color: var(--md-sys-color-on-surface-variant); }
+.strike-box > span { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.strike-box .label-m { color: var(--md-sys-color-on-surface-variant); }
+.strike-box b { font-size: 24px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.strike-box .of { color: var(--md-sys-color-on-surface-variant); }
+.strike-box.has { border-color: color-mix(in srgb, var(--md-sys-color-error) 45%, transparent); }
+.strike-box.has > md-icon, .strike-box.has b { color: var(--md-sys-color-error); }
+
+.parcel-due {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 12px 18px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+.parcel-due .label-m, .parcel-due .body-s { color: var(--md-sys-color-on-surface-variant); }
+.parcel-due .due-date { font-size: 28px; line-height: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.parcel-due .due-date small { margin-left: 8px; font-size: 15px; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
+.parcel-due.is-soon .body-s { color: var(--app-pending); font-weight: 500; }
+.parcel-due.is-late { border-color: color-mix(in srgb, var(--md-sys-color-error) 45%, transparent); }
+.parcel-due.is-late .due-date, .parcel-due.is-late .body-s { color: var(--md-sys-color-error); }
+.parcel.no-code .parcel-shelf { min-width: 104px; padding: 12px; }
+@media (max-width: 599px) {
+  .strike-box { width: 100%; }
+}

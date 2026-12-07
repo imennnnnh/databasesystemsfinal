@@ -26,9 +26,10 @@ if ($u && $u['role'] === 'admin') {
     $nav = [
         'mine'    => ['resident/index.php', '我的包裹', 'inventory_2'],
         'history' => ['resident/history.php', '紀錄', 'history'],
-        'notif'   => ['resident/notifications.php', '通知', 'notifications'],
+        'profile' => ['resident/profile.php', '個人資料', 'manage_accounts'],
     ];
-    $badge['notif'] = (int) db_value("SELECT COUNT(*) FROM notifications WHERE resident_id = ? AND is_read = 0", [$u['id']]);
+    // 通知放在右上角（鈴鐺），不放在左側選單
+    $notifCount = (int) db_value("SELECT COUNT(*) FROM notifications WHERE resident_id = ? AND is_read = 0", [$u['id']]);
     $suspendedUntil = suspended_until($u['id']);
 }
 
@@ -56,13 +57,13 @@ $flashes = take_flash();
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&family=Noto+Sans+TC:wght@100..900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
-<link rel="stylesheet" href="<?= url('assets/style.css') ?>?v=19">
+<link rel="stylesheet" href="<?= url('assets/style.css') ?>?v=20">
 <?php if (array_filter($flashes, fn($f) => $f['type'] === 'done')): ?>
 <!-- 有「完成」動畫的頁面不做換頁淡入，不然打勾會被淡入中的內容蓋住 -->
 <style>@view-transition { navigation: none; }</style>
 <?php endif ?>
 <script type="module" blocking="render" src="https://cdn.jsdelivr.net/npm/@material/web@2.3.0/all.js/+esm"></script>
-<script type="module" src="<?= url('assets/app.js') ?>?v=19"></script>
+<script type="module" src="<?= url('assets/app.js') ?>?v=20"></script>
 <?php if ($u): ?>
 <!-- 滑鼠停在連結上時先在背景載入下一頁，點下去幾乎瞬間換頁。
      會改資料的頁面（登出、通知會標成已讀）不預先載入 -->
@@ -94,6 +95,13 @@ $flashes = take_flash();
      <div class="appbar-inner">
       <h1 class="appbar-title"><?= e($pageTitle) ?></h1>
       <div class="appbar-actions">
+        <?php if ($u['role'] === 'resident'): ?>
+        <a class="appbar-bell<?= $active === 'notif' ? ' is-active' : '' ?>" href="<?= url('resident/notifications.php') ?>"
+           title="通知" aria-label="通知<?= $notifCount ? "（{$notifCount} 則未讀）" : '' ?>"<?= $active === 'notif' ? ' aria-current="page"' : '' ?>>
+          <md-ripple></md-ripple><md-icon>notifications</md-icon>
+          <?php if ($notifCount): ?><span class="nav-badge"><?= $notifCount > 99 ? '99+' : $notifCount ?></span><?php endif ?>
+        </a>
+        <?php endif ?>
         <span class="appbar-who body-m variant"><?= e($u['name']) ?>・<?= $u['role'] === 'admin' ? '管理員' : '住戶' ?></span>
         <span style="position:relative">
           <button class="avatar-btn" id="user-btn" aria-label="帳號選單" aria-haspopup="menu">
@@ -105,12 +113,6 @@ $flashes = take_flash();
               <div class="body-m variant"><?= $u['role'] === 'admin' ? '櫃台管理員' : '住戶' ?></div>
             </div>
             <md-divider></md-divider>
-            <?php if ($u['role'] === 'resident'): ?>
-            <md-menu-item href="<?= url('resident/profile.php') ?>">
-              <md-icon slot="start">manage_accounts</md-icon>
-              <div slot="headline">個人資料</div>
-            </md-menu-item>
-            <?php endif ?>
             <md-menu-item href="<?= url('logout.php') ?>">
               <md-icon slot="start">logout</md-icon>
               <div slot="headline">登出</div>
@@ -126,7 +128,7 @@ $flashes = take_flash();
       <div class="banner" role="alert">
         <md-icon>block</md-icon>
         <div class="body-m"><b>帳號停權中，<?= e(date('n/j H:i', strtotime($suspendedUntil))) ?> 自動解封。</b><br>
-          包裹逾期未領滿 <?= SUSPEND_STRIKES ?> 次，停權期間櫃台不能幫你登記新包裹；架上的包裹還是可以照常來領。</div>
+          停權期間櫃台不能幫你登記新包裹；架上的包裹還是可以照常來領。</div>
       </div>
 <?php endif ?>
 <?php if ($flashes): ?>

@@ -23,9 +23,23 @@ if (is_post()) {
     check_csrf();
     $action = $_POST['action'] ?? '';
 
-    if ($action === 'toggle') {
-        db_exec("UPDATE residents SET is_active = 1 - is_active WHERE resident_id = ?", [(int) $_POST['resident_id']]);
-        flash('已更新帳號狀態');
+    // 手動停權：跟逾期滿 3 次的自動停權完全一樣（停權 SUSPEND_DAYS 天、逾期次數歸零、寫停權通知）
+    if ($action === 'suspend') {
+        $rid = (int) $_POST['resident_id'];
+        db()->begin_transaction();
+        try {
+            db_exec("UPDATE residents SET overdue_strikes = 0, suspended_until = NOW() + INTERVAL ? DAY WHERE resident_id = ?", [SUSPEND_DAYS, $rid]);
+            $until = db_value("SELECT suspended_until FROM residents WHERE resident_id = ?", [$rid]);
+            db_exec(
+                "INSERT INTO notifications (resident_id, package_id, type, message) VALUES (?, NULL, 'suspended', ?)",
+                [$rid, '帳號停權到 ' . date('n/j H:i', strtotime($until)) . '，這段期間櫃台不能幫你登記新包裹']
+            );
+            db()->commit();
+        } catch (Throwable $ex) {
+            db()->rollback();
+            throw $ex;
+        }
+        flash('已停權 ' . SUSPEND_DAYS . ' 天');
         redirect('admin/residents.php?' . ($_POST['back'] ?? ''));
     }
 
@@ -125,7 +139,7 @@ require __DIR__ . '/../includes/header.php';
       <?php foreach ($list as $r):
         $json = json_encode(['id' => (int) $r['resident_id'], 'student_no' => $r['student_no'], 'name' => $r['name'],
                              'phone' => $r['phone'], 'email' => (string) $r['email'], 'room_id' => (string) $r['room_id']], JSON_UNESCAPED_UNICODE); ?>
-        <tr<?= $r['is_active'] ? '' : ' style="opacity:.6"' ?>>
+        <tr>
           <td data-l="住戶">
             <span style="display:inline-flex;align-items:center;gap:12px;text-align:left">
               <span class="av-sm"><?= e(initial($r['name'])) ?></span>
@@ -137,8 +151,7 @@ require __DIR__ . '/../includes/header.php';
           <td data-l="架上" class="num"><?= $r['on_shelf'] ? '<a href="' . url('admin/packages.php?q=' . urlencode($r['student_no'])) . '"><span class="pill pill-pending">' . (int) $r['on_shelf'] . ' 件</span></a>' : '0' ?></td>
           <td data-l="累計" class="num"><?= (int) $r['total'] ?></td>
           <td data-l="帳號">
-            <?php if (!$r['is_active']): ?><span class="pill pill-returned">已停用</span>
-            <?php elseif ($r['is_suspended']): ?><span class="pill pill-overdue" title="逾期未領滿 <?= SUSPEND_STRIKES ?> 次">停權到 <?= e(date('n/j', strtotime($r['suspended_until']))) ?></span>
+            <?php if ($r['is_suspended']): ?><span class="pill pill-overdue">停權到 <?= e(date('n/j', strtotime($r['suspended_until']))) ?></span>
             <?php else: ?><span class="pill pill-picked">使用中</span><?php endif ?>
             <?php if ($r['overdue_strikes'] > 0): ?><span class="sub">逾期 <?= (int) $r['overdue_strikes'] ?>／<?= SUSPEND_STRIKES ?> 次</span><?php endif ?>
           </td>
@@ -152,19 +165,17 @@ require __DIR__ . '/../includes/header.php';
               <input type="hidden" name="back" value="<?= e($back) ?>">
               <md-icon-button type="submit" aria-label="解除停權" title="解除停權"><md-icon>lock_open</md-icon></md-icon-button>
             </form>
-            <?php endif ?>
-            <md-icon-button class="btn-edit" data-r="<?= e($json) ?>" aria-label="修改 <?= e($r['name']) ?>" title="修改"><md-icon>edit</md-icon></md-icon-button>
-            <form method="post" style="display:inline"
-                  <?php if ($r['is_active']): ?>data-confirm="停用 <?= e($r['name']) ?> 的帳號？" data-confirm-icon="person_off"
-                  data-confirm-text="停用後這位住戶不能登入，也不能再登記新包裹。之後可以再啟用。" data-confirm-ok="停用"<?php endif ?>>
+            <?php else: ?>
+            <form method="post" style="display:inline" data-confirm="停權 <?= e($r['name']) ?> <?= SUSPEND_DAYS ?> 天？" data-confirm-icon="block"
+                  data-confirm-text="跟逾期未領滿 <?= SUSPEND_STRIKES ?> 次一樣：停權期間櫃台不能幫他登記新包裹，時間到自動解封。" data-confirm-ok="停權">
               <?= csrf_field() ?>
-              <input type="hidden" name="action" value="toggle">
+              <input type="hidden" name="action" value="suspend">
               <input type="hidden" name="resident_id" value="<?= $r['resident_id'] ?>">
               <input type="hidden" name="back" value="<?= e($back) ?>">
-              <md-icon-button type="submit" aria-label="<?= $r['is_active'] ? '停用' : '啟用' ?>" title="<?= $r['is_active'] ? '停用帳號' : '啟用帳號' ?>">
-                <md-icon><?= $r['is_active'] ? 'person_off' : 'person_check' ?></md-icon>
-              </md-icon-button>
+              <md-icon-button type="submit" aria-label="停權 <?= e($r['name']) ?>" title="停權"><md-icon>block</md-icon></md-icon-button>
             </form>
+            <?php endif ?>
+            <md-icon-button class="btn-edit" data-r="<?= e($json) ?>" aria-label="修改 <?= e($r['name']) ?>" title="修改"><md-icon>edit</md-icon></md-icon-button>
           </td>
         </tr>
       <?php endforeach ?>
