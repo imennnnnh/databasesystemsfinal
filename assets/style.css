@@ -535,7 +535,7 @@ md-outlined-text-field, md-outlined-select, md-filled-text-field { width: 100%; 
 }
 .chip input:checked + span::before { width: 18px; margin-left: 0; opacity: 1; }
 .chip input:focus-visible + span { outline: 3px solid var(--md-sys-color-secondary); outline-offset: 2px; }
-a.chip-link {
+.chip-link {
   display: inline-flex; align-items: center; gap: 8px;
   height: 32px; padding: 0 16px;
   border-radius: var(--r-sm);
@@ -544,9 +544,10 @@ a.chip-link {
   font-weight: 500;
   transition: background-color var(--dur-short);
 }
-a.chip-link:hover { text-decoration: none; background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent); }
-a.chip-link.on { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; padding-left: 8px; }
-a.chip-link .cnt { color: inherit; opacity: .7; font-weight: 400; }
+.chip-link:hover { text-decoration: none; background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent); }
+.chip-link.on { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; padding-left: 8px; }
+.chip-link .cnt { color: inherit; opacity: .7; font-weight: 400; }
+button.chip-link { font-family: inherit; font-size: inherit; line-height: inherit; background: none; cursor: pointer; }
 
 /* M3 segmented button */
 .seg {
@@ -1109,11 +1110,11 @@ a.li:hover { background: var(--md-sys-color-surface-container-low); }
 .avatar-btn { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
 
 /* 篩選 chip 選中 */
-a.chip-link.on, .chip input:checked + span {
+.chip-link.on, .chip input:checked + span {
   background: var(--md-sys-color-on-surface);
   color: var(--md-sys-color-surface);
 }
-a.chip-link.on .cnt { opacity: .6; }
+.chip-link.on .cnt { opacity: .6; }
 
 /* 分段按鈕 */
 .seg { border-color: var(--md-sys-color-outline-variant); }
@@ -1246,7 +1247,7 @@ body { font-weight: 450; -webkit-font-smoothing: auto; }
 .headline-l, .headline-m, .headline-s, .title-l { font-weight: 500; }
 .page-intro .headline-m { font-weight: 500; }
 .title-m, .title-s, .label-l, .label-m, .label-s,
-.card-head h2, .nav-label, .f-label, .chip span, a.chip-link, .seg > label, .seg > a { font-weight: 600; }
+.card-head h2, .nav-label, .f-label, .chip span, .chip-link, .seg > label, .seg > a { font-weight: 600; }
 .body-l, .body-m, .body-s, .variant, .li .sp, .dt .sub { font-weight: 450; }
 .hl, .li .hl { font-weight: 500; }
 .stat .n { font-weight: 500; }
@@ -1395,10 +1396,10 @@ a.stat { transition: background-color 200ms var(--spring-default-effects), trans
 .code-cells span.filled { border-radius: 22px; animation: digit-in 350ms var(--spring-fast-spatial); }
 
 /* chip / 大小選項 / 分段按鈕：用 fast spatial */
-.chip span, a.chip-link, .seg > label, .seg > a {
+.chip span, .chip-link, .seg > label, .seg > a {
   transition: background-color 200ms var(--spring-default-effects), color 200ms, padding 350ms var(--spring-fast-spatial), border-radius 350ms var(--spring-fast-spatial);
 }
-.chip input:checked + span, a.chip-link.on { border-radius: 16px; }
+.chip input:checked + span, .chip-link.on { border-radius: 16px; }
 .size-opts label { transition: background-color 200ms var(--spring-default-effects), border-color 150ms, border-radius 350ms var(--spring-fast-spatial), transform 350ms var(--spring-fast-spatial); }
 .size-opts label:has(input:checked) { border-radius: 24px; }
 .size-opts md-icon { transition: transform 500ms var(--spring-default-spatial); }

@@ -15,6 +15,7 @@ if (is_post() && ($_POST['action'] ?? '') === 'return') {
 }
 
 $status   = $_GET['status'] ?? '';
+$shelf    = (int) ($_GET['shelf'] ?? 0);
 $carrier  = (int) ($_GET['carrier'] ?? 0);
 $building = (int) ($_GET['building'] ?? 0);
 $q        = trim($_GET['q'] ?? '');
@@ -23,8 +24,19 @@ $to       = $_GET['to'] ?? '';
 $page     = max(1, (int) ($_GET['page'] ?? 1));
 $perPage  = 20;
 
+// 每格貨架目前在架上幾件（給貨架選單用）
+$shelves = db_all("SELECT * FROM v_location_usage ORDER BY code");
+$shelfRow = null;
+foreach ($shelves as $s) if ((int) $s['location_id'] === $shelf) $shelfRow = $s;
+if (!$shelfRow) $shelf = 0;
+if ($shelf) $status = '';   // 選了貨架就只看架上的，不跟狀態標籤疊加
+
 $where = [];
 $params = [];
+if ($shelf) {
+    $where[] = "p.location_id = ? AND p.status IN ('pending','overdue')";
+    $params[] = $shelf;
+}
 if (isset(STATUS_LABEL[$status])) { $where[] = 'p.status = ?'; $params[] = $status; }
 if ($carrier)  { $where[] = 'p.carrier_id = ?'; $params[] = $carrier; }
 if ($building) { $where[] = 'rm.building_id = ?'; $params[] = $building; }
@@ -87,21 +99,46 @@ require __DIR__ . '/../includes/header.php';
 <section class="card">
   <form method="get" class="card-body" style="padding-top:16px" id="filter-form">
     <?php if ($status): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif ?>
+    <?php if ($shelf): ?><input type="hidden" name="shelf" value="<?= $shelf ?>"><?php endif ?>
     <label class="search">
       <md-icon>search</md-icon>
       <input type="search" name="q" value="<?= e($q) ?>" placeholder="搜尋姓名、學號、房號或追蹤號碼">
       <?php if ($q !== ''): ?><md-icon-button href="<?= $link(['q' => '', 'page' => '']) ?>" aria-label="清除搜尋"><md-icon>close</md-icon></md-icon-button><?php endif ?>
     </label>
     <div class="chips" style="margin-top:16px">
-      <a class="chip-link <?= $status === '' ? 'on' : '' ?>" href="<?= $link(['status' => '']) ?>"><?php if ($status === ''): ?><md-icon style="--md-icon-size:18px">check</md-icon><?php endif ?>全部</a>
+      <?php $allOn = $status === '' && !$shelf; ?>
+      <a class="chip-link <?= $allOn ? 'on' : '' ?>" href="<?= $link(['status' => '', 'shelf' => '', 'page' => '']) ?>"><?php if ($allOn): ?><md-icon style="--md-icon-size:18px">check</md-icon><?php endif ?>全部</a>
       <?php foreach (STATUS_LABEL as $k => $v): ?>
-        <a class="chip-link <?= $status === $k ? 'on' : '' ?>" href="<?= $link(['status' => $k]) ?>">
+        <a class="chip-link <?= $status === $k ? 'on' : '' ?>" href="<?= $link(['status' => $k, 'shelf' => '', 'page' => '']) ?>">
           <?php if ($status === $k): ?><md-icon style="--md-icon-size:18px">check</md-icon><?php endif ?>
           <?= $v ?> <span class="cnt"><?= $counts[$k] ?? 0 ?></span>
         </a>
       <?php endforeach ?>
+      <span style="position:relative">
+        <button type="button" class="chip-link <?= $shelf ? 'on' : '' ?>" id="shelf-chip" aria-haspopup="menu">
+          <?php if ($shelf): ?><md-icon style="--md-icon-size:18px">check</md-icon><?php endif ?>
+          貨架<?= $shelfRow ? ' ' . e($shelfRow['code']) : '' ?>
+          <md-icon style="--md-icon-size:18px">arrow_drop_down</md-icon>
+        </button>
+        <md-menu id="shelf-menu" anchor="shelf-chip" positioning="popover">
+          <?php foreach ($shelves as $s): ?>
+            <md-menu-item href="<?= $link(['shelf' => $s['location_id'], 'status' => '', 'page' => '']) ?>" <?= $shelf === (int) $s['location_id'] ? 'selected' : '' ?>>
+              <div slot="headline"><?= e($s['code']) ?>・<?= SIZE_LABEL[$s['size_type']] ?>件</div>
+              <div slot="trailing-supporting-text"><?= (int) $s['used'] ?> / <?= (int) $s['capacity'] ?></div>
+            </md-menu-item>
+          <?php endforeach ?>
+        </md-menu>
+      </span>
     </div>
+    <?php if ($shelfRow): ?>
+      <p class="body-m variant" style="margin:12px 0 0">貨架 <?= e($shelfRow['code']) ?> 目前在架上 <?= (int) $shelfRow['used'] ?> 件（容量 <?= (int) $shelfRow['capacity'] ?>）</p>
+    <?php endif ?>
   </form>
+  <script type="module">
+    const chip = document.getElementById('shelf-chip');
+    const menu = document.getElementById('shelf-menu');
+    chip.addEventListener('click', () => { menu.open = !menu.open; });
+  </script>
 
   <details class="more" <?= $advanced ? 'open' : '' ?>>
     <summary><md-icon>expand_more</md-icon>更多篩選<?= $advanced ? '（使用中）' : '' ?></summary>
